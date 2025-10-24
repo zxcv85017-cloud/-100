@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#667eea">
+    <title>理解100问 - 互动卡牌</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .app-header {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .app-header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .app-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .container {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 500px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* 进度和筛选区域 */
+        .controls {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .progress-bar {
+            margin-bottom: 16px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .progress-track {
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .level-filter {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .filter-btn {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            background: white;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .filter-btn.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .filter-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 卡片区域 */
+        .card-container {
+            perspective: 1000px;
+            min-height: 400px;
+        }
+
+        .card-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 67.44%; /* 维持 344:232 的比例 */
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .card-wrapper.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .card:active {
+            transform: scale(0.98);
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .card-back {
+            background: #2d3748;
+            color: white;
+            transform: rotateY(180deg);
+        }
+
+        .card-number {
+            font-size: 16px;
+            font-weight: 600;
+            opacity: 0.9;
+            margin-bottom: 20px;
+        }
+
+        .card-question {
+            font-size: 18px;
+            line-height: 1.7;
+            text-align: left;
+            font-weight: 400;
+            max-height: 100%;
+            overflow-y: auto;
+        }
+
+        .card-level {
+            margin-top: 20px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .card-back-content {
+            text-align: center;
+        }
+
+        .back-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .back-meaning {
+            font-size: 14px;
+            line-height: 1.7;
+            text-align: left;
+            padding: 0 10px;
+            margin-bottom: 16px;
+        }
+
+        .back-desc {
+            font-size: 15px;
+            line-height: 1.8;
+            opacity: 0.9;
+        }
+
+        .back-hint {
+            margin-top: 20px;
+            font-size: 13px;
+            opacity: 0.7;
+        }
+
+        /* 按钮组 */
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn-large {
+            grid-column: span 1;
+        }
+
+        .action-btn {
+            padding: 14px 12px;
+            border: none;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            white-space: nowrap;
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-full {
+            grid-column: 1 / -1;
+        }
+
+        /* 问题列表样式 */
+        .questions-list {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .list-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .close-list-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: #999;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+
+        .close-list-btn:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .question-item {
+            padding: 14px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .question-item:hover {
+            background: #f8f9fa;
+            transform: translateX(4px);
+        }
+
+        .question-item.used {
+            opacity: 0.5;
+            background: #f5f5f5;
+        }
+
+        .question-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .question-number {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 4px 10px;
+            border-radius: 12px;
+            min-width: 48px;
+            text-align: center;
+        }
+
+        .question-level {
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .level-0 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .level-1 {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .level-2 {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .question-text {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .used-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 3px 8px;
+            background: #e0e0e0;
+            color: #666;
+            border-radius: 8px;
+            margin-left: 8px;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: white;
+        }
+
+        .empty-icon {
+            font-size: 60px;
+            margin-bottom: 16px;
+        }
+
+        .empty-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .empty-desc {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        /* SVG 图标 */
+        .icon {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        /* 动画 */
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card-container {
+            animation: slideUp 0.4s ease;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 400px) {
+            .action-buttons {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+
+            .btn-large {
+                grid-column: span 1;
+            }
+
+            .action-btn {
+                padding: 14px;
+                font-size: 15px;
+            }
+        }
+
+        @media (min-width: 401px) and (max-width: 500px) {
+            .action-btn {
+                font-size: 14px;
+                padding: 12px 8px;
+                gap: 4px;
+            }
+
+            .action-btn .icon {
+                width: 18px;
+                height: 18px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .card-question {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-header">
+        <h1>理解100问</h1>
+        <p>用心对话，深度连接</p>
+    </div>
+
+    <div class="container">
+        <!-- 进度和筛选 -->
+        <div class="controls">
+            <div class="progress-bar">
+                <div class="progress-label">
+                    <span>进度</span>
+                    <span id="progress-text">0 / 0</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                </div>
+            </div>
+            
+            <div class="level-filter">
+                <button class="filter-btn active" data-level="all">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 6v6l4 2"/>
+                    </svg>
+                    全部
+                </button>
+                <button class="filter-btn" data-level="0">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                        <path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                    破冰层
+                </button>
+                <button class="filter-btn" data-level="1">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M12 1v6m0 6v6M3.93 3.93l4.24 4.24m5.66 5.66l4.24 4.24M1 12h6m6 0h6M3.93 20.07l4.24-4.24m5.66-5.66l4.24-4.24"/>
+                    </svg>
+                    探索层
+                </button>
+                <button class="filter-btn" data-level="2">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+                    </svg>
+                    核心层
+                </button>
+            </div>
+        </div>
+
+        <!-- 操作按钮（移到顶部） -->
+        <div class="action-buttons">
+            <button class="action-btn btn-primary btn-large" id="draw-btn">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                </svg>
+                抽一张卡
+            </button>
+            <button class="action-btn btn-secondary" id="view-all-btn">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    <polyline points="9 22 9 12 15 12 15 22"/>
+                </svg>
+                查看全部
+            </button>
+            <button class="action-btn btn-secondary" id="reset-btn">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 4v6h6M23 20v-6h-6"/>
+                    <path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/>
+                </svg>
+                重置
+            </button>
+        </div>
+
+        <!-- 卡片显示区域 -->
+        <div class="card-container" id="card-container">
+            <!-- 动态生成 -->
+        </div>
+    </div>
+
+    <script>
+        // 问题数据
+        const questions = {
+            1: {
+                "question": "你最喜欢的一首歌是什么？为什么？",
+                "meaning": "音乐是情感的载体。一个人喜欢的歌曲往往反映了他们的情感状态、审美倾向和生活经历。这个问题能帮助你了解对方的情感世界和价值观。思考：这首歌在什么时刻触动了你？它的旋律、歌词还是背后的故事？"
+            },
+            2: {
+                "question": "如果可以去世界上任何地方旅行，你会选择哪里？",
+                "meaning": "旅行选择反映了一个人的梦想、好奇心和内心需求。目的地不仅仅是地点，更代表着某种体验或状态。思考：这个地方给你什么感觉？安全、冒险、文化、还是逃离？你为什么想去那里？"
+            },
+            3: {
+                "question": "你最近读的一本书或看的一部电影是什么？",
+                "meaning": "最近的娱乐选择能反映当下的心境和兴趣。书籍和电影是我们情感逃避和思考的窗口。思考：这个作品为什么吸引你？它触动了你什么？是故事、人物、还是某个观点？"
+            },
+            4: {
+                "question": "你的周末通常怎么度过？",
+                "meaning": "周末时光揭示了一个人如何定义休息和快乐。它反映了生活优先级和能量管理。思考：你是充电型还是放电型？独处给你能量还是社交给你能量？你的周末选择反映了什么？"
+            },
+            5: {
+                "question": "你最喜欢的季节是什么？为什么？",
+                "meaning": "季节偏好好反映了一个人对变化、温度和氛围的需求。也能了解他们对舒适的定义。思考：这个季节有什么特别？是记忆、温度、还是氛围？为什么其他季节不如它？"
+            },
+            6: {
+                "question": "你擅长的一项技能或才艺是什么？",
+                "meaning": "技能和才艺反映了天赋、努力和自我价值感。它们是我们展示和证明自己的方式。思考：这个技能是天生还是培养的？它带给你什么感觉？骄傲、安全、还是其他？"
+            },
+            7: {
+                "question": "你最喜欢的食物是什么？",
+                "meaning": "食物偏好反映文化背景、情感记忆和个人口味。它也能揭示对舒适和安全的需求。思考：这个食物有什么特殊意义？是妈妈的味道、童年记忆、还是纯粹的口味偏好？"
+            },
+            8: {
+                "question": "你养过宠物吗？最喜欢什么动物？",
+                "meaning": "动物偏好反映一个人对陪伴、责任和爱的理解。也能了解他们对无条件的爱的渴望。思考：你喜欢什么特质的动物？忠诚、独立、可爱、还是威严？这反映了你的什么需求？"
+            },
+            9: {
+                "question": "你小时候的梦想职业是什么？",
+                "meaning": "童年的职业梦想反映了早期的价值观、英雄崇拜和对未来的想象。它们往往比现实更纯粹。思考：为什么是这个职业？它代表了什么？现在的你还有这个梦想的影子吗？"
+            },
+            10: {
+                "question": "你最喜欢的休闲活动是什么？",
+                "meaning": "休闲活动揭示了一个人的兴趣、能量水平和如何充电。它们是我们做自己时的样子。思考：这个活动让你感觉如何？放松、兴奋、创造、还是连接？它反映了你什么样的特质？"
+            },
+            11: {
+                "question": "你通常是早起型还是夜猫子型？",
+                "meaning": "作息习惯反映生理节律、生活方式和对时间的偏好。它也能暗示性格特点。思考：你的作息是天生还是习惯？它如何影响你的生活？早起的安静还是夜晚的自由更吸引你？"
+            },
+            12: {
+                "question": "你最喜欢的节日是什么？为什么？",
+                "meaning": "节日偏好反映一个人对传统、家庭、庆祝和仪式感的态度。它也揭示了情感需求。思考：这个节日给你什么感觉？温暖、兴奋、怀旧、还是归属感？为什么特别？"
+            },
+            13: {
+                "question": "你有什么特别的兴趣爱好吗？",
+                "meaning": "特殊爱好是人格的窗口。它们反映创造力、专注力和对生活的热情。思考：这个爱好什么时候开始的？它满足了你的什么需求？成就感、表达、逃避还是连接？"
+            },
+            14: {
+                "question": "你最喜欢喝什么饮料？",
+                "meaning": "饮料偏好反映口味、习惯和某种情感状态。也能了解对舒适和刺激的需求。思考：这个偏好有什么原因？提神、习惯、还是情感关联？它在你生活中扮演什么角色？"
+            },
+            15: {
+                "question": "你喜欢户外活动还是室内活动？",
+                "meaning": "这个选择反映了对自然、环境和刺激的偏好。也能了解能量来源和社交倾向。思考：户外给你什么？自由、自然、阳光、还是运动？室内呢？安静、创造、还是独处？"
+            },
+            16: {
+                "question": "你最近学到的一件新事物是什么？",
+                "meaning": "学习选择反映好奇心、成长需求和当下兴趣。它也揭示一个人的发展方向。思考：为什么学这个？兴趣驱动还是实用需求？它给你的生活带来了什么变化？"
+            },
+            17: {
+                "question": "你喜欢独处还是和朋友在一起？",
+                "meaning": "这个选择反映社交倾向、能量来源和自我认知方式。它也关乎内在安全感。思考：独处时你在做什么？思考、创作、还是休息？和朋友在一起时你得到什么？"
+            },
+            18: {
+                "question": "你最喜欢的颜色是什么？",
+                "meaning": "颜色偏好反映情感状态、个性特质和心理需求。也能了解对和谐或刺激的偏好。思考：这个颜色让你想到什么？平静、活力、温暖、还是专业？为什么特别喜欢？"
+            },
+            19: {
+                "question": "你会演奏任何乐器吗？",
+                "meaning": "音乐能力反映艺术天赋、表达需求和节奏感。它也能了解专注力和学习经历。思考：如果会，是怎么开始的？如果不会，想学什么？音乐在你生活中是什么角色？"
+            },
+            20: {
+                "question": "你最喜欢的运动是什么？",
+                "meaning": "运动偏好反映对竞争、挑战、健康和团队合作的看法。也能了解压力释放方式。思考：你运动是为了什么？健康、快乐、社交、还是挑战？你更喜欢独自还是团队？"
+            },
+            21: {
+                "question": "你通常怎么放松自己？",
+                "meaning": "放松方式反映压力源、恢复需求和自我关爱能力。它也了解对舒适的需求。思考：什么能真正让你放松？是独处、活动、还是社交？你是否允许自己放松？"
+            },
+            22: {
+                "question": "你最想学习的一项技能是什么？",
+                "meaning": "学习愿望反映野心、兴趣和自我提升需求。也能了解对未来的想象和焦虑。思考：为什么想学这个？实用、兴趣、还是某种自我实现？学它会带来什么改变？"
+            },
+            23: {
+                "question": "你喜欢什么类型的音乐？",
+                "meaning": "音乐类型偏好反映情感需求、文化背景和个性特质。也能了解能量和情绪状态。思考：这个类型的音乐什么时候吸引你的？它表达了你什么情感？愤怒、快乐、怀旧还是平静？"
+            },
+            24: {
+                "question": "你最喜欢的电视节目或剧集是什么？",
+                "meaning": "影视偏好反映故事类型偏好、情感需求和价值观念。也能了解逃避现实的方式。思考：为什么喜欢这个节目？刺激、情感、智慧、还是娱乐？它反映了你什么特质？"
+            },
+            25: {
+                "question": "你收藏任何东西吗？",
+                "meaning": "收藏行为反映情感连接、怀旧情怀和价值观。也能了解对物品的情感意义。思考：你收藏什么？为什么特别？它们代表什么？记忆、兴趣、还是身份认同？"
+            },
+            26: {
+                "question": "你最喜欢的童年游戏是什么？",
+                "meaning": "童年游戏偏好反映早期性格、发展需求和快乐来源。它也能了解创造力和社交方式。思考：为什么喜欢这个游戏？挑战、想象、社交、还是独自？它培养了你什么能力？"
+            },
+            27: {
+                "question": "你喜欢做饭吗？最拿手的菜是什么？",
+                "meaning": "烹饪态度反映创造力、关爱能力和生活技能。它也能了解对家庭和传统的态度。思考：做饭对你意味着什么？创意、关爱、生存技能、还是压力？如果你擅长，说明了什么？"
+            },
+            28: {
+                "question": "你最喜欢的城市是哪里？",
+                "meaning": "城市偏好反映对环境、文化和生活节奏的偏好。它也了解对归属感和梦想的想象。思考：为什么喜欢这个城市？风景、文化、机会、还是某种氛围？如果住在那里的感觉如何？"
+            },
+            29: {
+                "question": "你通常怎么度过下雨天？",
+                "meaning": "天气应对方式反映情绪管理、适应能力和自我关爱。它也能了解对变化的态度。思考：下雨天你是兴奋还是沮丧？你如何将不利条件转化为积极的体验？"
+            },
+            30: {
+                "question": "你最近发现的一个有趣的地方是哪里？",
+                "meaning": "探索行为反映好奇心、开放性和对生活的热情。它也了解如何寻找和创造快乐。思考：这个地方有什么特别？它满足了你什么需求？新体验、放松、还是社交？"
+            },
+            31: {
+                "question": "你喜欢计划型还是随性型的生活方式？",
+                "meaning": "这个选择反映控制需求、适应能力和对不确定性的态度。它也关乎安全感和灵活性。思考：你倾向于计划是因为焦虑还是效率？随性是因为自由还是逃避责任？"
+            },
+            32: {
+                "question": "你最喜欢的艺术形式是什么（绘画、雕塑、摄影等）？",
+                "meaning": "艺术偏好反映美学感受力、表达需求和创意倾向。它也了解对美的理解和追求。思考：这种艺术形式如何触动人？视觉冲击、情感表达、还是思想启发？它满足了你什么？"
+            },
+            33: {
+                "question": "你有什么特别的生活习惯或仪式感吗？",
+                "meaning": "习惯和仪式反映秩序需求、安全感和对生活品质的追求。它们也是我们定义自我的方式。思考：为什么需要这个仪式？是控制、意义、还是自我关爱？它给你什么感觉？"
+            },
+            34: {
+                "question": "你最喜欢的童年记忆是什么？",
+                "meaning": "童年记忆偏好反映早期的快乐来源、情感需求和安全感的建立。它也能了解核心价值观的形成。思考：这段记忆为什么特别？安全感、自由、爱、还是探索？它如何影响了现在的你？"
+            },
+            35: {
+                "question": "你觉得自己是内向还是外向的人？",
+                "meaning": "自我认知反映能量来源、社交方式和自我接纳程度。它也了解对独处和连接的需求。思考：这个认知准确吗？它是天生的还是后天的？你在不同环境中有不同表现吗？"
+            },
+            36: {
+                "question": "你人生中做过最勇敢的事情是什么？",
+                "meaning": "勇气故事反映价值观、风险承受力和自我突破能力。它也能了解对成长的渴望。思考：当时的感受如何？恐惧、兴奋、还是义无反顾？这个经历如何改变了你？"
+            },
+            37: {
+                "question": "你最感激生命中的哪个人？为什么？",
+                "meaning": "感恩对象反映价值观、情感需求和人生意义感。它也能了解对支持和连接的需求。思考：这个人给了你什么？爱、机会、指导、还是陪伴？为什么特别感激？"
+            },
+            38: {
+                "question": "你经历过的最大挑战是什么？如何克服的？",
+                "meaning": "挑战经历反映抗压能力、解决问题风格和成长轨迹。它也能了解韧性和资源动员能力。思考：挑战教会了你什么？你的应对方式有效吗？你从中学到了什么关于自己的新认知？"
+            },
+            39: {
+                "question": "如果可以改变过去的一件事，你会改变什么？",
+                "meaning": "改变愿望反映遗憾、未竟心愿和对过去的看法。它也了解对责任的认知和后悔处理方式。思考：为什么想改变这个？是痛苦、机会、还是关系？如果改变，现在会有什么不同？"
+            },
+            40: {
+                "question": "你认为友谊中最重要的品质是什么？",
+                "meaning": "友谊价值观反映关系需求、信任模式和社交期望。它也了解如何定义和维持连接。思考：这个品质为什么重要？你在友谊中提供什么？你对朋友的期待是什么？"
+            },
+            41: {
+                "question": "你曾经因为什么而改变了自己的看法？",
+                "meaning": "观念变化反映学习能力、开放心态和成长轨迹。它也能了解影响来源和反思深度。思考：什么触发了这个改变？是经历、信息、还是关系？改变让你感觉如何？"
+            },
+            42: {
+                "question": "你最自豪的成就是什么？",
+                "meaning": "成就定义反映价值观、成功观和自我价值感。它也能了解成就驱动力和满意度来源。思考：为什么为此自豪？挑战、意义、还是影响？成就给你带来了什么改变？"
+            },
+            43: {
+                "question": "你认为什么样的人值得尊敬？",
+                "meaning": "尊敬标准反映品格观、价值观和人生理想。它也能了解自己的品格追求和榜样选择。思考：什么样的人让你敬佩？品格、成就、还是影响力？你具备这些品质吗？"
+            },
+            44: {
+                "question": "你在什么情况下会感到最有压力？",
+                "meaning": "压力源反映恐惧点、价值观和边界感。它也了解应对机制和需求优先级。思考：压力的本质是什么？是失控、不确定、还是期望？这些压力说明了什么对你重要？"
+            },
+            45: {
+                "question": "你从失败中学到的最重要的教训是什么？",
+                "meaning": "失败智慧反映反思能力、成长心态和韧性。它也了解错误处理和学习转化能力。思考：最大的失败是什么？它教会了你什么？这些教训如何改变了你做事的方式？"
+            },
+            46: {
+                "question": "你认为什么是真正的成功？",
+                "meaning": "成功定义反映价值观、目标导向和人生哲学。它也了解内在和外在成就的平衡。思考：你的成功标准是什么？是达成、成长、还是贡献？现在的你符合这个标准吗？"
+            },
+            47: {
+                "question": "你最想对10年前的自己说什么？",
+                "meaning": "自我对话反映成长、智慧和遗憾处理。它也了解对过去自己的接纳和指导。思考：你会说什么建议？安慰？警告？这些话语反映了你现在什么状态？"
+            },
+            48: {
+                "question": "你觉得什么样的关系最让你感到舒适？",
+                "meaning": "关系舒适度反映情感需求、边界感和安全感建立方式。它也了解社交期望和连接模式。思考：什么样的关系让你放松？是深度、轻松、还是某种平衡？你在这种关系中是什么样？"
+            },
+            49: {
+                "question": "你人生中最重要的转折点是什么？",
+                "meaning": "转折点定义了人生轨迹。这个问题能了解什么经历深刻地塑造了一个人。思考：这个转折点是自己选择的还是被迫的？它如何改变了你的方向？你感激它还是遗憾它？"
+            },
+            50: {
+                "question": "你认为金钱和幸福的关系是什么？",
+                "meaning": "这个问题能了解一个人对物质和精神需求的看法，以及他们如何定义幸福。思考：金钱是目标还是工具？它能买来安全感吗？你在追求金钱的过程中牺牲了什么？"
+            },
+            51: {
+                "question": "你在什么时候感觉最像自己？",
+                "meaning": "这个问题能了解一个人的真实自我和表演自我的差距。它反映了他们如何定义真实性。思考：在哪种环境下你不需要伪装？是独自一人、和某些人在一起、还是做某些事时？为什么其他时候不像自己？"
+            },
+            52: {
+                "question": "你最想改变自己的哪个方面？",
+                "meaning": "这个问题揭示了一个人对自己的不满意和成长渴望。它也反映了他们如何看待改变。思考：这个方面为什么困扰你？是你真的想改变，还是觉得应该改变？什么阻止了你？"
+            },
+            53: {
+                "question": "你认为什么是爱情的本质？",
+                "meaning": "这是一个深刻的哲学问题，能了解一个人对亲密关系的理解和期待。思考：爱是情感、选择、还是行为？你经历过真正的爱吗？你渴望的爱和你给予的爱是同一种吗？"
+            },
+            54: {
+                "question": "你曾经为了什么放弃过机会？后悔吗？",
+                "meaning": "放弃和选择同样重要。这个问题能了解一个人的优先级和价值观，以及他们如何处理遗憾。思考：你为什么放弃？是恐惧、价值观、还是其他承诺？如果重来，你会做同样的选择吗？"
+            },
+            55: {
+                "question": "你觉得家庭对你意味着什么？",
+                "meaning": "家庭是最原始的情感连接，塑造了我们对关系的理解。这个问题能了解一个人的根和归属感。思考：家庭是安全的港湾还是需要超越的枷锁？你如何定义家：是血缘、还是选择？"
+            },
+            56: {
+                "question": "你最难忘的一次旅行经历是什么？为什么？",
+                "meaning": "旅行是离开熟悉的地方，往往能看到不一样的自己。难忘的经历承载着重要的情感和领悟。思考：这次旅行触动了你什么？是风景、人、还是你自己的某种状态？它改变了你什么？"
+            },
+            57: {
+                "question": "你认为什么样的生活才算有意义？",
+                "meaning": "这是关于人生哲学的核心问题。它能了解一个人的价值系统和生活目标。思考：意义是来自成就、关系、体验、还是其他？你现在的生活有意义吗？你在为意义而活还是为活着而活？"
+            },
+            58: {
+                "question": "你在人际关系中最看重什么？",
+                "meaning": "这个问题能了解一个人的关系需求和边界。它反映了他们如何建立和维护连接。思考：你最需要的是理解、支持、诚实、还是陶围？这和你的童年经历有关吗？你也能给予这些吗？"
+            },
+            59: {
+                "question": "你曾经历过的最深刻的情感体验是什么？",
+                "meaning": "深刻的情感体验定义了我们对爱、失去和连接的理解。这能了解一个人的情感深度。思考：这次体验是快乐还是痛苦？它打开了你还是关闭了你？你还渴望那种深度吗？"
+            },
+            60: {
+                "question": "你认为人应该追求稳定还是冒险？",
+                "meaning": "这个选择反映了一个人对安全感和成长的看法。它也关乎恐惧和渴望的平衡。思考：你的选择是出于智慧还是恐惧？你现在的生活是稳定还是冒险？你满意吗？"
+            },
+            61: {
+                "question": "你最害怕什么？为什么？",
+                "meaning": "恐惧是最诚实的情感，它揭示了我们最在乎什么、最不想失去什么。思考：这个恐惧背后你真正在乎的是什么？它从哪里来？它如何限制了你？你愿意面对它吗？"
+            },
+            62: {
+                "question": "你认为工作和生活应该如何平衡？",
+                "meaning": "这个问题能了解一个人对成就、意义和生活质量的看法。思考：你认为工作是生活的一部分还是相反？你现在平衡吗？失衡的代价是什么？你愿意付出吗？"
+            },
+            63: {
+                "question": "你觉得自己最大的优点和缺点是什么？",
+                "meaning": "这个问题能了解自我认知和自我接纳的程度。它反映了一个人如何看待自己的光与暗。思考：你的优点和缺点是一枚硬币的两面吗？你接纳你的缺点吗？你在努力改变还是接纳？"
+            },
+            64: {
+                "question": "你在什么情况下会原谅别人？",
+                "meaning": "原谅是一种释放，也是一种选择。这个问题能了解一个人的边界和慈悲。思考：原谅对你来说意味着什么？是忘记还是放下？你需要道歉才能原谅吗？有人你永远不会原谅吗？"
+            },
+            65: {
+                "question": "你认为孤独和独处有什么区别？",
+                "meaning": "这是一个关于内在状态的深刻问题。它能了解一个人如何与自己相处。思考：孤独是缺少连接，独处是选择独自。你经历过真正的孤独吗？你享受独处吗？你能区分它们吗？"
+            },
+            66: {
+                "question": "你最想对父母说的话是什么？",
+                "meaning": "这个问题触及最原始的关系和未表达的情感。它能了解一个人与原生家庭的连接和张力。思考：你想说的是感谢、道歉、还是表达真实的自己？为什么一直没有说？你怕什么？"
+            },
+            67: {
+                "question": "你觉得什么时候应该坚持，什么时候应该放弃？",
+                "meaning": "这是人生智慧的核心问题之一。它能了解一个人的判断力和自我认知。思考：你坚持的是因为有意义，还是因为害怕放弃？你放弃的是因为智慧，还是因为逃避？你如何区分？"
+            },
+            68: {
+                "question": "你对于'做自己'是怎么理解的？",
+                "meaning": "这是一个关于真实性和自我认同的深刻问题。它能了解一个人如何定义和实践真实。思考：做自己是随心所欲，还是接纳自我？你知道真实的自己是谁吗？你敢做自己吗？"
+            },
+            69: {
+                "question": "你认为信任是如何建立的？",
+                "meaning": "信任是关系的基石。这个问题能了解一个人如何看待关系中的安全和脆弱。思考：信任需要时间还是行为？你容易信任别人吗？你被辜负过吗？它如何影响了你？"
+            },
+            70: {
+                "question": "你最想被人记住的是什么？",
+                "meaning": "这个问题能了解一个人的价值观和人生意义。它反映了他们最在乎什么，想留下什么。思考：你想因为什么被记住：成就、品格、影响、还是某种情感连接？你现在的生活在创造这种遗产吗？"
+            },
+            71: {
+                "question": "你认为生命的意义是什么？这个意义是你自己定义的，还是从他人或社会那里继承的？如果生命本身没有意义，你会如何面对？",
+                "meaning": "这是哲学的终极问题之一。生命意义的探寻反映了一个人的存在主义思考和价值观基础。这个问题重要是因为它决定了我们如何活着。思考：你的答案是经过深思熟虑的，还是来自外部灌输？如果明天一切意义都消失，你还会如何生活？意义是被发现的还是被创造的？"
+            },
+            72: {
+                "question": "如果明天是生命的最后一天，你会做什么？你会对谁说些什么？有什么遗憾是你无论如何都想弥补的？",
+                "meaning": "死亡意识能让我们看清生命中真正重要的东西。这个问题重要是因为它揭示了我们内心最深的优先级和未完成的情感账单。思考：你的答案是关于体验、关系还是表达？为什么现在不去做这些事情？是什么阻止了你活出真实的优先级？"
+            },
+            73: {
+                "question": "你最深层的恐惧是什么？这种恐惧从何而来？如果这个恐惧成真了，你会失去什么？最坏的情况下你能接受吗？",
+                "meaning": "恐惧是我们最诚实的老师，它指向我们最脆弱和最珍视的部分。这个问题重要是因为未被审视的恐惧控制着我们的生活。思考：这个恐惧是源于童年经历、创伤还是本能？如果最坏的情况真的发生，你会如何应对？面对恐惧和逃避恐惧，哪个代价更大？"
+            },
+            74: {
+                "question": "什么样的人生对你来说是不虚此行的？是成就、关系、体验，还是某种内在的状态？你现在的生活离这个标准有多远？",
+                "meaning": "这个问题关乎人生的完整性和满足感。它重要是因为帮助我们审视当下的生活是否与深层渴望对齐。思考：你的标准是社会给的还是内心真正想要的？如果生命即将结束，你会后悔什么？现在的差距是因为外部限制还是内在恐惧？"
+            },
+            75: {
+                "question": "你如何定义真正的自由？是不受约束，还是有能力做选择？你觉得自己自由吗？什么在束缚着你？",
+                "meaning": "自由是人类最深的渴望之一。这个问题重要是因为它揭示了我们如何理解和实践自主性。思考：你的不自由是来自外部环境还是内在限制？你是被责任束缚还是被恐惧束缚？如果给你完全的自由，你会如何生活？为什么现在不这样活？"
+            },
+            76: {
+                "question": "你认为人性本质上是善还是恶？你自己呢？你见过自己最黑暗的一面吗？那是什么样子？",
+                "meaning": "对人性的看法深刻影响着我们如何与世界和自己相处。这个问题重要是因为它关乎自我接纳和对他人的信任。思考：你的观点是基于经验还是信念？你能接纳自己的阴暗面吗？压抑它和接纳它，哪个更危险？"
+            },
+            77: {
+                "question": "你最想突破的自我限制是什么？是谁或什么让你形成了这个限制？如果突破了，你的生活会有什么不同？",
+                "meaning": "自我限制比外部限制更强大也更隐蔽。这个问题重要是因为它帮助我们识别内在的牢笼。思考：这个限制是保护你还是困住你？它源于童年、创伤还是文化？突破它需要付出什么代价？你准备好了吗？"
+            },
+            78: {
+                "question": "死亡对你意味着什么？是终结、解脱，还是新的开始？你害怕死亡本身，还是害怕没有真正活过？",
+                "meaning": "对死亡的态度决定了我们如何生活。这个问题重要是因为它让我们直面存在的有限性。思考：你是否活得像永远不会死，还是活得像随时会死？死亡焦虑是否在驱动你的选择？如果没有死亡，你还会珍惜生命吗？"
+            },
+            79: {
+                "question": "你认为痛苦在生命中的意义是什么？痛苦让你成长了吗？还是让你更加封闭？你如何区分值得承受的痛苦和应该避免的伤害？",
+                "meaning": "痛苦是生命不可避免的一部分。这个问题重要是因为它关乎我们如何转化苦难。思考：你是在逃避所有痛苦还是有意义地承受？哪些痛苦让你变得更完整？你是否因为害怕痛苦而错过了生活？"
+            },
+            80: {
+                "question": "你最深刻的遗憾是什么？如果时光倒流，你会改变吗？这个遗憾教会了你什么？它如何塑造了现在的你？",
+                "meaning": "遗憾是未完成的情感和错失的机会。这个问题重要是因为它帮助我们从过去中学习和释放。思考：这个遗憾是关于做了什么还是没做什么？它让你变得谨慎还是勇敢？你还在让这个遗憾影响当下吗？"
+            },
+            81: {
+                "question": "你相信命运还是相信选择？你人生中哪些部分是注定的，哪些是你可以掌控的？你对自己的人生负多少责任？",
+                "meaning": "这个问题关乎个人力量和责任的认知。它重要是因为决定了我们是主动创造还是被动接受生活。思考：你用命运来解释失败还是放弃努力？你在哪些地方低估了自己的力量？承担完全的责任会如何？"
+            },
+            82: {
+                "question": "什么是真正的勇气？是不害怕，还是尽管害怕仍然前行？你做过最需要勇气的决定是什么？代价是什么？",
+                "meaning": "勇气定义了我们如何面对恐惧和不确定性。这个问题重要是因为它揭示了真正的力量来源。思考：你的勇气是源于信念、绝望还是爱？那个决定改变了你什么？你现在还有那种勇气吗？为什么？"
+            },
+            83: {
+                "question": "你最核心的人生价值观是什么？这些价值观是你真正相信的，还是你认为自己应该相信的？你曾为了这些价值观牺牲过什么？",
+                "meaning": "价值观是人生的指南针。这个问题重要是因为它区分了真实的信念和内化的期待。思考：你的价值观经过实践检验了吗？当价值观冲突时你如何选择？你是在为自己的价值观而活还是为别人的？"
+            },
+            84: {
+                "question": "你如何看待生命中的失去？失去让你变得更坚强还是更脆弱？你失去过什么是永远无法找回的？你和解了吗？",
+                "meaning": "失去是生命的必然。这个问题重要是因为它关乎我们如何处理无常和哀伤。思考：你是在压抑哀伤还是允许它流动？失去教会了你珍惜还是害怕？你能同时承认失去的痛苦和继续前行吗？"
+            },
+            85: {
+                "question": "你认为人与人之间能真正理解彼此吗？你被完全理解过吗？你渴望被理解，还是害怕被看穿？",
+                "meaning": "理解与被理解是人类最深的渴望之一。这个问题重要是因为它触及孤独和连接的本质。思考：你真正理解过他人吗？你允许别人真正了解你吗？亲密和暴露，你更渴望哪个？更害怕哪个？"
+            },
+            86: {
+                "question": "你最想和解的是哪个版本的自己？是过去的某个自己，还是那个没能成为的自己？为什么无法和解？",
+                "meaning": "自我和解是内在和平的基础。这个问题重要是因为它揭示了内在的冲突和自我接纳的障碍。思考：你在惩罚过去的自己吗？你在哀悼未实现的自己吗？这些版本的自己想对现在的你说什么？"
+            },
+            87: {
+                "question": "你认为爱和被爱哪个更重要？你更容易给予还是接受？你觉得自己值得被爱吗？为什么？",
+                "meaning": "爱的能力和接受爱的能力都关乎自我价值感。这个问题重要是因为它揭示了我们与爱的关系。思考：你是通过给予来证明价值吗？你害怕接受爱是因为觉得不配吗？无条件的爱包括对自己吗？"
+            },
+            88: {
+                "question": "你对于'活在当下'是怎么理解的？你能做到吗？是什么让你总是活在过去或未来？放下它们，你会失去什么？",
+                "meaning": "当下是唯一真实存在的时刻。这个问题重要是因为它关乎我们如何体验生命的即时性。思考：你用过去定义自己吗？你用未来逃避现在吗？如果只有当下这一刻，你还焦虑吗？"
+            },
+            89: {
+                "question": "你最想原谅的人是谁（包括自己）？是什么阻止了你原谅？原谅意味着忘记吗？还是记住但不再被伤害？",
+                "meaning": "原谅是最深的释放和疗愈。这个问题重要是因为它关乎我们如何放下愤怒和伤痛。思考：不原谅是在惩罚对方还是惩罚自己？原谅是为了对方还是为了自己？你能原谅但设立边界吗？"
+            },
+            90: {
+                "question": "什么样的痛苦值得承受？你正在承受的痛苦中，哪些是有意义的？哪些只是在消耗你？为什么还不放手？",
+                "meaning": "区分有意义的痛苦和无意义的受苦是智慧的表现。这个问题重要是因为它帮助我们做出清醒的选择。思考：你是在成长还是在受虐？你坚持是因为意义还是因为害怕改变？什么痛苦是通向自由的，什么只是牢笼？"
+            },
+            91: {
+                "question": "完整的自己是什么样子？包括你的阴影面吗？你害怕成为完整的自己吗？如果完全接纳自己，你觉得会发生什么？",
+                "meaning": "完整性意味着整合所有的自己，包括光明和阴影。这个问题重要是因为它关乎自我接纳的深度。思考：你压抑了哪些部分的自己？为什么？接纳阴影会让你变坏还是变真实？完整的你会失去什么？得到什么？"
+            },
+            92: {
+                "question": "脆弱是力量还是软弱？你允许自己在谁面前脆弱？你见过自己最脆弱的样子吗？那时你感受到了什么？",
+                "meaning": "真正的脆弱需要巨大的勇气。这个问题重要是因为它挑战了我们对力量的理解。思考：你用坚强来保护自己还是隔离自己？脆弱带来的连接和风险，你选择哪个？你最脆弱时，谁在你身边？"
+            },
+            93: {
+                "question": "你如何看待人生中的无常？无常让你焦虑还是让你珍惜？你能接受一切终将改变吗？包括你自己？",
+                "meaning": "无常是存在的本质。这个问题重要是因为它关乎我们如何面对变化和不确定性。思考：你在抓住什么不放？你害怕什么改变？无常是威胁还是解放？接纳无常会让生活更轻还是更重？"
+            },
+            94: {
+                "question": "你最深层的渴望是什么？不是目标或成就，而是那种灵魂深处的渴望。你允许自己去渴望吗？还是已经放弃了？",
+                "meaning": "最深的渴望反映了灵魂的呼唤。这个问题重要是因为它连接我们与真实的自我。思考：你的渴望被压抑了吗？为什么？实现它的代价是什么？不实现的代价又是什么？渴望本身有价值吗？"
+            },
+            95: {
+                "question": "什么样的连接是最真实的？你体验过这种连接吗？为了保护自己，你牺牲了多少真实的连接？值得吗？",
+                "meaning": "真实的连接需要真实的呈现。这个问题重要是因为它关乎孤独和归属的平衡。思考：你用面具换来的安全感是真的吗？真实连接的风险和孤独的代价，哪个更大？你准备好冒险了吗？"
+            },
+            96: {
+                "question": "你觉得人生最重要的课题是什么？是学会爱、接纳、放手，还是其他？你在这个课题上走到哪里了？",
+                "meaning": "每个人的人生都有其独特的主题和课题。这个问题重要是因为它帮助我们看清生命的重点。思考：这个课题反复出现在你生活中吗？你在重复同样的模式吗？如果今天就要毕业，你学会了吗？"
+            },
+            97: {
+                "question": "你如何面对内心的黑暗面？压抑、对抗，还是接纳？你的黑暗面在保护什么？如果和它对话，它会说什么？",
+                "meaning": "黑暗面是被压抑的自我。这个问题重要是因为它关乎心理的整合和疗愈。思考：你的愤怒、嫉妒、恐惧想告诉你什么？压抑它们需要多少能量？如果给它们声音，会发生什么？"
+            },
+            98: {
+                "question": "什么是真正的成长？是变得更强大，还是变得更柔软？成长让你更接近还是远离真实的自己？",
+                "meaning": "成长的方向决定了我们成为什么样的人。这个问题重要是因为它质疑主流的成长叙事。思考：你的成长是累积还是剥离？你在变成社会期待的样子还是真实的自己？成熟是获得还是放下？"
+            },
+            99: {
+                "question": "你想留给这个世界什么？是某种印记、影响，还是某种品质？如果明天就要离开，你觉得够了吗？",
+                "meaning": "遗产不只是物质的，更是精神的。这个问题重要是因为它关乎人生的意义和价值。思考：你想被记住吗？为什么？你的存在改变了什么？如果没有人记得，你的生命还有意义吗？"
+            },
+            100: {
+                "question": "如果可以重新选择，你还会选择现在的人生吗？包括所有的痛苦、失去和错误？如果答案是否定的，你现在可以做什么改变？",
+                "meaning": "这是对整个人生的肯定或否定。这个问题重要是因为它关乎接纳和改变的勇气。思考：你在为过去的选择辩护吗？你能同时接纳过去和改变未来吗？如果重来会不同，为什么不从现在开始？现在就是那个重来的机会。"
+            }
+        };
+
+        // 等级配置
+        const levels = {
+            0: {
+                name: '破冰层',
+                range: [1, 35],
+                gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                description: '轻松表面的问题，帮助初步认识'
+            },
+            1: {
+                name: '探索层',
+                range: [36, 70],
+                gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                description: '触及经历和观点，促进深入了解'
+            },
+            2: {
+                name: '核心层',
+                range: [71, 100],
+                gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                description: '探索价值观和人生观，建立深度连接'
+            }
+        };
+
+        // 获取问题等级
+        function getLevel(num) {
+            for (let level in levels) {
+                const [start, end] = levels[level].range;
+                if (num >= start && num <= end) {
+                    return parseInt(level);
+                }
+            }
+            return 0;
+        }
+
+        // 应用状态
+        class App {
+            constructor() {
+                this.currentLevel = 'all';
+                this.usedCards = this.loadUsedCards();
+                this.currentCard = null;
+                this.isFlipped = false;
+                
+                this.init();
+            }
+
+            init() {
+                this.updateProgress();
+                this.bindEvents();
+                this.showEmptyState();
+            }
+
+            bindEvents() {
+                // 筛选按钮
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentLevel = btn.dataset.level;
+                        this.updateProgress();
+                        if (this.currentCard) {
+                            this.showEmptyState();
+                        }
+                    });
+                });
+
+                // 抽卡按钮
+                document.getElementById('draw-btn').addEventListener('click', () => {
+                    this.drawCard();
+                });
+
+                // 查看全部按钮
+                document.getElementById('view-all-btn').addEventListener('click', () => {
+                    this.showAllQuestions();
+                });
+
+                // 重置按钮
+                document.getElementById('reset-btn').addEventListener('click', () => {
+                    if (confirm('确定要重新开始吗？这将清除所有进度。')) {
+                        this.reset();
+                    }
+                });
+            }
+
+            getAvailableCards() {
+                let available = [];
+                
+                if (this.currentLevel === 'all') {
+                    for (let i = 1; i <= 100; i++) {
+                        if (!this.usedCards.includes(i)) {
+                            available.push(i);
+                        }
+                    }
+                } else {
+                    const level = parseInt(this.currentLevel);
+                    const [start, end] = levels[level].range;
+                    for (let i = start; i <= end; i++) {
+                        if (!this.usedCards.includes(i)) {
+                            available.push(i);
+                        }
+                    }
+                }
+                
+                return available;
+            }
+
+            drawCard() {
+                const available = this.getAvailableCards();
+                
+                if (available.length === 0) {
+                    alert('当前等级的所有问题都已使用！');
+                    return;
+                }
+
+                const randomIndex = Math.floor(Math.random() * available.length);
+                const cardNum = available[randomIndex];
+                
+                this.usedCards.push(cardNum);
+                this.saveUsedCards();
+                this.currentCard = cardNum;
+                this.isFlipped = false;
+                
+                this.showCard(cardNum);
+                this.updateProgress();
+            }
+
+            showCard(num) {
+                const questionData = questions[num];
+                const level = getLevel(num);
+                const levelConfig = levels[level];
+                
+                const container = document.getElementById('card-container');
+                container.innerHTML = `
+                    <div class="card-wrapper" id="card-wrapper">
+                        <div class="card card-front" style="background: ${levelConfig.gradient}">
+                            <div class="card-number">#${num}</div>
+                            <div class="card-question">${questionData.question}</div>
+                            <div class="card-level">${levelConfig.name}</div>
+                        </div>
+                        <div class="card card-back">
+                            <div class="card-back-content">
+                                <div class="back-title">问题深意</div>
+                                <div class="back-meaning">${questionData.meaning}</div>
+                                <div class="back-hint">点击卡片可以翻回正面</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // 添加翻转事件
+                const wrapper = document.getElementById('card-wrapper');
+                wrapper.addEventListener('click', () => {
+                    this.isFlipped = !this.isFlipped;
+                    wrapper.classList.toggle('flipped');
+                });
+            }
+
+            showEmptyState() {
+                const container = document.getElementById('card-container');
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg class="icon" style="width: 80px; height: 80px; margin: 0 auto 20px; opacity: 0.8;" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                            <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                            <line x1="1" y1="10" x2="23" y2="10"/>
+                        </svg>
+                        <div class="empty-title">点击"抽一张卡"开始</div>
+                        <div class="empty-desc">选择问题等级，随机抽取一个问题</div>
+                    </div>
+                `;
+            }
+
+            updateProgress() {
+                let total, used;
+                
+                if (this.currentLevel === 'all') {
+                    total = 100;
+                    used = this.usedCards.length;
+                } else {
+                    const level = parseInt(this.currentLevel);
+                    const [start, end] = levels[level].range;
+                    total = end - start + 1;
+                    used = this.usedCards.filter(num => num >= start && num <= end).length;
+                }
+
+                const percentage = total > 0 ? (used / total * 100).toFixed(0) : 0;
+                
+                document.getElementById('progress-text').textContent = `${used} / ${total}`;
+                document.getElementById('progress-fill').style.width = `${percentage}%`;
+            }
+
+            loadUsedCards() {
+                const saved = localStorage.getItem('understanding100_used');
+                return saved ? JSON.parse(saved) : [];
+            }
+
+            saveUsedCards() {
+                localStorage.setItem('understanding100_used', JSON.stringify(this.usedCards));
+            }
+
+            showAllQuestions() {
+                let questionsHTML = '<div class="questions-list">';
+                questionsHTML += '<div class="list-header">';
+                questionsHTML += '<div class="list-title">所有问题</div>';
+                questionsHTML += '<button class="close-list-btn" onclick="app.showEmptyState()">×</button>';
+                questionsHTML += '</div>';
+
+                // 根据当前筛选显示问题
+                let questionsToShow = [];
+                if (this.currentLevel === 'all') {
+                    for (let i = 1; i <= 100; i++) {
+                        questionsToShow.push(i);
+                    }
+                } else {
+                    const level = parseInt(this.currentLevel);
+                    const [start, end] = levels[level].range;
+                    for (let i = start; i <= end; i++) {
+                        questionsToShow.push(i);
+                    }
+                }
+
+                questionsToShow.forEach(num => {
+                    const questionData = questions[num];
+                    const level = getLevel(num);
+                    const levelConfig = levels[level];
+                    const isUsed = this.usedCards.includes(num);
+
+                    questionsHTML += `
+                        <div class="question-item ${isUsed ? 'used' : ''}" onclick="app.viewQuestion(${num})">
+                            <div class="question-header">
+                                <span class="question-number">#${num}</span>
+                                <span class="question-level level-${level}">${levelConfig.name}</span>
+                                ${isUsed ? '<span class="used-badge">已使用</span>' : ''}
+                            </div>
+                            <div class="question-text">${questionData.question.substring(0, 60)}${questionData.question.length > 60 ? '...' : ''}</div>
+                        </div>
+                    `;
+                });
+
+                questionsHTML += '</div>';
+
+                const container = document.getElementById('card-container');
+                container.innerHTML = questionsHTML;
+            }
+
+            viewQuestion(num) {
+                this.currentCard = num;
+                this.isFlipped = false;
+                this.showCard(num);
+            }
+
+            reset() {
+                this.usedCards = [];
+                this.currentCard = null;
+                this.isFlipped = false;
+                this.saveUsedCards();
+                this.updateProgress();
+                this.showEmptyState();
+            }
+        }
+
+        // 启动应用
+        const app = new App();
+    </script>
+</body>
+</html>
